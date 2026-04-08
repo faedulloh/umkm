@@ -23,7 +23,6 @@ class Approval extends CI_Controller
 
    public function edit($loan_id, $status)
 {
-    // Pastikan update status juga masuk ke Audit Log (WAJIB di soal) [cite: 127, 232]
     $this->loan_model->update($loan_id, ['status' => $status]);
     
     if ($status == 'approved') {
@@ -32,6 +31,37 @@ class Approval extends CI_Controller
     } else {
         $this->session->set_flashdata('success', 'Pinjaman berhasil ditolak!');
     }
+
+    redirect('approval');
+}
+public function edit($loan_id, $status)
+{
+    // 1. Ambil data lama untuk tahu 'status_from'
+    $current_loan = $this->loan_model->get_by_id($loan_id);
+    
+    if (!$current_loan) {
+        show_404();
+    }
+
+    // Gunakan Transaction agar data sinkron [cite: 232]
+    $this->db->trans_start();
+
+    // 2. Update Status Utama [cite: 99, 104]
+    $this->loan_model->update($loan_id, ['status' => $status]);
+
+    // 3. Simpan Audit Log [cite: 225, 232]
+    $note = ($status == 'approved') ? "Persetujuan final oleh Manager." : "Ditolak dengan alasan tertentu.";
+    $this->loan_model->save_log($loan_id, $current_loan->status, $status, $note);
+
+    // 4. Jika Approved, Generate Cicilan Otomatis [cite: 30, 100, 224]
+    if ($status == 'approved') {
+        $this->installment_model->generate_schedule($loan_id);
+        $this->session->set_flashdata('success', 'Status diperbarui & Jadwal Cicilan dibuat!');
+    } else {
+        $this->session->set_flashdata('success', 'Status pengajuan telah diperbarui.');
+    }
+
+    $this->db->trans_complete();
 
     redirect('approval');
 }

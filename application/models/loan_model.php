@@ -43,4 +43,17 @@ class loan_model extends CI_Model
         $this->db->where('loan_id', $loan_id);
         return $this->db->delete('loans');
     }
+
+    public function save_log($loan_id, $from, $to, $notes = null) {
+    $data = [
+        'financing_application_id' => $loan_id, // 
+        'status_from' => $from,
+        'status_to' => $to,
+        'role' => $this->session->userdata('role'), // 
+        'user_id' => $this->session->userdata('user_id'), // 
+        'notes' => $notes,
+        'created_at' => date('Y-m-d H:i:s')
+    ];
+    return $this->db->insert('application_logs', $data);
+}
 }

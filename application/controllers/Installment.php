@@ -47,7 +47,7 @@ class Installment extends CI_Controller
         'role' => 'applicant',
         'user_id' => $this->ion_auth->user()->row()->id,
         'notes' => 'Pembayaran cicilan berhasil dilakukan.',
-        'created_at' => date('Y-m-d H:i:s')
+        'created_at' => date('Y-m-d')
     ]);
 
     $this->db->trans_complete();
@@ -56,6 +56,21 @@ class Installment extends CI_Controller
         $this->session->set_flashdata('error', 'Gagal memproses pembayaran.');
     } else {
         $this->session->set_flashdata('success', 'Pembayaran berhasil dikonfirmasi!');
+    }
+
+    redirect('installment/index/' . $loan_id);
+}
+
+public function pay($installment_id, $loan_id) {
+    // Keamanan: Hanya role applicant yang bisa bayar [cite: 19]
+    if (!$this->ion_auth->in_group('applicant')) {
+        show_error('Unauthorized', 403);
+    }
+
+    if ($this->installment_model->pay_installment($installment_id, $loan_id)) {
+        $this->session->set_flashdata('success', 'Pembayaran Berhasil!');
+    } else {
+        $this->session->set_flashdata('error', 'Gagal memproses pembayaran.');
     }
 
     redirect('installment/index/' . $loan_id);

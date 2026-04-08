@@ -21,15 +21,13 @@ class installment_model extends CI_Model
         return $this->db->update('installments', $data);
     }
 
-    public function generate_schedule($loan_id)
+   public function generate_schedule($loan_id)
 {
-    $this->db->trans_start();
-
+    // Fungsi ini dipanggil di dalam transaction Controller
     $this->load->model('loan_model');
     $loan = $this->loan_model->get_by_id($loan_id);
 
-    // LOGIKA BUNGA FLAT 6% (Sesuai Soal LKS) [cite: 101, 107]
-    // Total = Pokok + (Pokok * 6% * tenor/12)
+    // Perhitungan Bunga Flat 6% per tahun [cite: 101, 107, 229]
     $total_interest = $loan->amount * 0.06 * ($loan->tenor / 12); 
     $total_repayment = $loan->amount + $total_interest;
     
@@ -37,7 +35,7 @@ class installment_model extends CI_Model
     $monthly_principal = $loan->amount / $loan->tenor;
     $monthly_interest = $total_interest / $loan->tenor;
 
-    // INSERT KE TABEL INSTALLMENTS [cite: 255]
+    // Insert records cicilan [cite: 102, 255]
     for ($i = 1; $i <= $loan->tenor; $i++) {
         $data_installment = [
             'financing_application_id' => $loan_id,
@@ -51,20 +49,7 @@ class installment_model extends CI_Model
         ];
         $this->db->insert('installments', $data_installment);
     }
-
-    // AUDIT TRAIL: WAJIB MENCATAT PERUBAHAN STATUS [cite: 127, 257]
-    $data_log = [
-        'financing_application_id' => $loan_id,
-        'status_from'              => 'recommended', // Asumsi status sebelumnya dari Analyst
-        'status_to'                => 'approved',
-        'role'                     => 'manager',
-        'user_id'                  => $this->session->userdata('user_id'),
-        'notes'                    => 'Approval final oleh Manager & generate jadwal cicilan.',
-        'created_at'               => date('Y-m-d H:i:s')
-    ];
-    $this->db->insert('application_logs', $data_log);
-
-    $this->db->trans_complete();
-    return $this->db->trans_status();
 }
+
+
 }
